@@ -1,7 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Boxes, Pencil, Tags } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
 import { db } from '../../database/db';
 import { EMPTY, useLookups, useProducts } from '../../hooks/useData';
 import { useIncremental } from '../../hooks/useIncremental';
@@ -12,6 +11,7 @@ import { useSession } from '../../store/session';
 import { useSettings } from '../../store/settings';
 import { fmtNumber, matches, normalize } from '../../utils/format';
 import { GroupBar, useProductGroups } from '../GroupBar';
+import { ProductForm } from '../ProductForm';
 import { EmptyState, SearchInput } from '../ui';
 
 const CENTRAL = 'central';
@@ -32,6 +32,7 @@ export function TotalStockPanel({ outlets, onPlace }: { outlets: Outlet[]; onPla
   const { can } = useSession();
   const [q, setQ] = useState('');
   const [only, setOnly] = useState<'' | 'falta' | 'sin'>('');
+  const [editing, setEditing] = useState<Product | null>(null);
   const outletMoves = (useLiveQuery(() => db.movements.filter((m) => !!m.outletId).toArray(), []) ?? EMPTY) as StockMovement[];
   const byOutlet = useMemo(() => stockByOutlet(outletMoves), [outletMoves]);
 
@@ -115,7 +116,7 @@ export function TotalStockPanel({ outlets, onPlace }: { outlets: Outlet[]; onPla
                   )}
                   {can('catalog.manage') && (
                     <div className="row pcard-actions">
-                      <Link className="btn btn-sm btn-ghost" to={`/productos?editar=${p.id}`} aria-label={`Editar ${p.name}`}><Pencil size={16} aria-hidden /><span className="btn-label">Editar</span></Link>
+                      <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(p)} aria-label={`Editar ${p.name}`}><Pencil size={16} aria-hidden /><span className="btn-label">Editar</span></button>
                     </div>
                   )}
                 </article>
@@ -125,6 +126,7 @@ export function TotalStockPanel({ outlets, onPlace }: { outlets: Outlet[]; onPla
           </div>
         )}
       </GroupBar>
+      {editing && <ProductForm open product={products.find((x) => x.id === editing.id) ?? editing} onClose={() => setEditing(null)} />}
     </>
   );
 }

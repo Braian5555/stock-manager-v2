@@ -17,6 +17,7 @@ import { EmptyState, PageHeader, SearchInput, Segmented, Select, StatusBadge } f
 import { OutletStockPanel } from '../components/transfers/OutletStockPanel';
 import { TotalStockPanel } from '../components/transfers/TotalStockPanel';
 import { MovementModal } from '../components/MovementModal';
+import { ProductForm } from '../components/ProductForm';
 import { fmtNumber, matches, normalize } from '../utils/format';
 import { useIncremental } from '../hooks/useIncremental';
 import { useUsage } from '../hooks/useUsage';
@@ -62,6 +63,8 @@ export function StockPage() {
   const [q, setQ] = useState(() => params.get('q') ?? '');
   const [sort, setSort] = useState<SortKey>('name');
   const [moving, setMoving] = useState<Product | null>(null);
+  // Editar abre el formulario acá mismo, sin irse a Productos.
+  const [editing, setEditing] = useState<Product | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const refs = useLiveQuery(() => db.externalReferences.where({ system: 'maxirest', entityType: 'product' }).toArray(), []) ?? EMPTY;
   const extStock = useMemo(() => new Map(refs.map((r) => [r.externalId, r.stock])), [refs]);
@@ -245,7 +248,7 @@ export function StockPage() {
                 )}
                 <div className="row pcard-actions">
                   {can('stock.move') && <button type="button" className="btn btn-sm grow" onClick={() => setMoving(p)}><ArrowLeftRight size={16} aria-hidden /><span className="btn-label">Registrar movimiento</span></button>}
-                  {can('catalog.manage') && <Link className="btn btn-sm btn-ghost" to={`/productos?editar=${p.id}`} aria-label={`Editar ${p.name}`}><Pencil size={16} aria-hidden /><span className="btn-label">Editar</span></Link>}
+                  {can('catalog.manage') && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(p)} aria-label={`Editar ${p.name}`}><Pencil size={16} aria-hidden /><span className="btn-label">Editar</span></button>}
                 </div>
               </article>
             );
@@ -256,6 +259,7 @@ export function StockPage() {
       </GroupBar>
       </>)}
       {moving && <MovementModal product={products.find((x) => x.id === moving.id) ?? null} onClose={() => setMoving(null)} />}
+      {editing && <ProductForm open product={products.find((x) => x.id === editing.id) ?? editing} onClose={() => setEditing(null)} />}
     </>
   );
 }

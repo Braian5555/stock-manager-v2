@@ -2,8 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertTriangle, ArrowLeftRight, ClipboardCheck, Copy, Hourglass, Pencil, SlidersHorizontal, Store, Tags } from 'lucide-react';
 import type { Product, StockStatus } from '../../models';
 import { MovementModal } from '../MovementModal';
+import { ProductForm } from '../ProductForm';
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { db } from '../../database/db';
 import { startCount } from '../../services/countService';
 import { stockByOutlet } from '../../services/stockService';
@@ -39,6 +40,7 @@ export function OutletStockPanel({ outletId: fixedId }: { outletId?: string } = 
   const cats = new Set(outletCategoryIds(outlet, lk.categories));
   const [editCats, setEditCats] = useState(false);
   const [moving, setMoving] = useState<Product | null>(null);
+  const [editing, setEditing] = useState<Product | null>(null);
   const [editMins, setEditMins] = useState(false);
   const [onlyMissing, setOnlyMissing] = useState(false);
   // Mínimos que se están escribiendo: se guardan al salir del campo (no en cada tecla).
@@ -157,6 +159,7 @@ export function OutletStockPanel({ outletId: fixedId }: { outletId?: string } = 
         Familias que se cuentan acá: <b>{lk.categories.filter((c) => cats.has(c.id)).map((c) => c.name).join(', ') || 'ninguna'}</b>.
       </p>
       <p className="small muted" style={{ margin: '0 0 8px' }}>Stock según los remitos recibidos, los movimientos y los conteos del punto. Lo que se vende no se descuenta solo: anotalo con <ArrowLeftRight size={13} aria-label="Registrar movimiento" /> (consumo, salida, rotura) o hacé un conteo.</p>
+      {editing && <ProductForm open product={products.find((x) => x.id === editing.id) ?? editing} onClose={() => setEditing(null)} />}
       {moving && outlet && <MovementModal product={moving} initialType="consumo" outlet={{ id: outlet.id, name: outlet.name, stock: stock?.get(moving.id) ?? 0 }} onClose={() => setMoving(null)} />}
       {rows.length === 0 ? (
         <div className="card">
@@ -208,7 +211,7 @@ export function OutletStockPanel({ outletId: fixedId }: { outletId?: string } = 
                   ) : (
                     <div className="row pcard-actions">
                       {can('stock.move') && outlet && <button type="button" className="btn btn-sm grow" aria-label={`Registrar movimiento de ${p.name} en ${outlet.name}`} onClick={() => setMoving(p)}><ArrowLeftRight size={16} aria-hidden /><span className="btn-label">Registrar movimiento</span></button>}
-                      {can('catalog.manage') && <Link className="btn btn-sm btn-ghost" to={`/productos?editar=${p.id}`} aria-label={`Editar ${p.name}`}><Pencil size={16} aria-hidden /><span className="btn-label">Editar</span></Link>}
+                      {can('catalog.manage') && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(p)} aria-label={`Editar ${p.name}`}><Pencil size={16} aria-hidden /><span className="btn-label">Editar</span></button>}
                     </div>
                   )}
                 </article>

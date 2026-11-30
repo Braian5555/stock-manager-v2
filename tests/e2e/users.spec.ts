@@ -37,7 +37,7 @@ test('usuarios: crear empleado, permisos, bloqueo y registro de quién hizo cada
   await expect(page.getByText('No tenés permiso para esta sección')).toBeVisible();
   await go(page, '/stock');
   await expect(page.getByRole('button', { name: 'Registrar movimiento' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Editar' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Editar / })).toHaveCount(0);
 
   // Sí puede contar: lo que aplica queda a nombre de quien aplica (el admin)
   await go(page, '/conteo');
