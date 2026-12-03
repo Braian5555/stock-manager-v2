@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { hasUnsavedWork } from '../utils/unsaved';
 
 /**
  * Estrategia de actualización:
@@ -15,7 +16,9 @@ let updateTimer: ReturnType<typeof setInterval> | undefined;
 let swRegistration: ServiceWorkerRegistration | undefined;
 
 /** Momento seguro para recargar: nada abierto ni a medio escribir. */
-function isIdle(): boolean {
+export function isIdle(): boolean {
+  // Un remito o un conteo a medio cargar en una pantalla (no en una ventana) también cuenta.
+  if (hasUnsavedWork()) return false;
   if (document.querySelector('[role="dialog"]')) return false;
   const el = document.activeElement as HTMLElement | null;
   return !(el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)));

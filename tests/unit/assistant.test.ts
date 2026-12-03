@@ -417,6 +417,16 @@ describe('facturas: equivalencias y precios (revisión)', () => {
 });
 
 describe('misma mercadería cargada dos veces (remito y factura)', () => {
+  it('no avisa por conteos, ajustes ni entregas de otra cantidad', async () => {
+    const { aceite } = await seed();
+    const { doubleLoadWarning } = await import('../../src/services/invoiceStock');
+    const { applyMovement } = await import('../../src/services/stockService');
+    const items = [{ id: 'i1', description: 'ACEITE', quantity: 2, unit: 'caja', productId: aceite.id, stockQty: 24, status: 'ok' as const }];
+    await applyMovement({ productId: aceite.id, type: 'ingreso', delta: 24, origin: 'manual', reason: 'Stock inicial', idempotencyKey: 'm:1' });
+    await applyMovement({ productId: aceite.id, type: 'ingreso', delta: 60, origin: 'manual', reason: 'Factura Picante', idempotencyKey: 'm:2' });
+    expect(await doubleLoadWarning('inv1', items)).toBeUndefined();
+  });
+
   it('avisa en la factura si ya entró por remito, y en el remito si ya entró por factura', async () => {
     const { aceite } = await seed();
     const { doubleLoadWarning } = await import('../../src/services/invoiceStock');

@@ -18,6 +18,18 @@ describe('remitos internos', () => {
   // Con la conexión con Maxirest prendida (apagada, los remitos no quedan pendientes de cargar allá).
   beforeEach(() => updateSettings({ maxirest: true }));
 
+  it('confirmar dos veces el mismo borrador guarda un solo remito', async () => {
+    const harina = await product('Harina', 50);
+    const confi = await saveOutlet({ name: 'Confitería', active: true });
+    const draft = { id: 'borrador-1', date: '2026-12-03', outletId: confi.id, items: [{ productId: harina, quantity: 5 }] };
+    const [a, b] = await Promise.all([createTransfer(draft), createTransfer(draft)]);
+    expect(a.transfer.id).toBe('borrador-1');
+    expect(b.transfer.id).toBe('borrador-1');
+    expect(await db.transfers.count()).toBe(1);
+    expect((await db.products.get(harina))!.stock).toBe(45);
+    expect(await outletStockOf(confi.id, harina)).toBe(5);
+  });
+
   it('resta del depósito, suma al punto y queda pendiente en Maxirest', async () => {
     const harina = await product('Harina', 50);
     const aceite = await product('Aceite', 10);

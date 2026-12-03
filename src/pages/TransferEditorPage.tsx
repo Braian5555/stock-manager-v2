@@ -1,5 +1,5 @@
 import { ArrowLeft, Plus, Search, Store, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { db } from '../database/db';
 import type { TransferItem } from '../models';
@@ -11,6 +11,8 @@ import { maxirestOn } from '../layouts/modules';
 import { negativeStockOn } from '../services/settingsService';
 import { EmptyState, Field, Input, NumberInput, PageHeader, Select, Textarea } from '../components/ui';
 import { fmtNumber, localYmd, matches } from '../utils/format';
+import { uuid } from '../utils/id';
+import { useUnsavedWork } from '../utils/unsaved';
 
 const today = () => localYmd();
 
@@ -33,6 +35,11 @@ export function TransferEditorPage() {
   const [q, setQ] = useState('');
   const [saving, setSaving] = useState(false);
   const [lastAdded, setLastAdded] = useState<string>();
+  // Un id por borrador: confirmar dos veces no crea dos remitos.
+  const [draftId] = useState(() => uuid());
+  const inFlight = useRef(false);
+  // Con productos cargados, la app no se recarga sola para actualizarse.
+  useUnsavedWork(lines.length > 0 && !saving);
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
   // "Repetir" un remito anterior: mismo punto y productos.
@@ -57,6 +64,17 @@ export function TransferEditorPage() {
   };
 
   const save = async () => {
+    // Un solo guardado a la vez, aunque se toque dos veces.
+    if (inFlight.current) return;
+    inFlight.current = true;
+    try {
+      await saveOnce();
+    } finally {
+      inFlight.current = false;
+    }
+  };
+
+  const saveOnce = async () => {
     const items = normalizeItems(lines.map((l) => ({ productId: l.productId, quantity: l.quantity ?? 0 })) as TransferItem[]);
     if (!outletId) return notify('Elegí a qué punto va la mercadería.', { tone: 'error' });
     if (!items.length) return notify('Agregá al menos un producto con cantidad.', { tone: 'error' });
@@ -80,7 +98,7 @@ export function TransferEditorPage() {
     });
     if (!ok) return;
     setSaving(true);
-    const r = await run(() => createTransfer({ date, outletId, notes, items }));
+    const r = await run(() => createTransfer({ id: draftId, date, outletId, notes, items }));
     setSaving(false);
     if (r) {
       notify(`Remito ${transferCode(r.transfer.number)} registrado${r.addedFamilies.length ? `. ${outlet?.name} ahora cuenta también ${r.addedFamilies.join(', ')}` : ''}`);

@@ -110,6 +110,8 @@ export async function deleteOutlet(id: string): Promise<void> {
 // ───────────── Remitos ─────────────
 
 export interface TransferDraft {
+  /** Id fijo del borrador: si el mismo remito se confirma dos veces, se guarda una sola. */
+  id?: string;
   date: string;
   outletId: string;
   items: TransferItem[];
@@ -161,6 +163,9 @@ export async function createTransfer(d: TransferDraft, opts: { allowShort?: bool
   const mxOn = (await getSettings()).maxirest === true;
 
   return db.transaction('rw', [db.transfers, db.products, db.movements, db.outlets, db.categories], async () => {
+    // Confirmado dos veces (doble toque, o la página se recargó a mitad): se devuelve el que ya está.
+    const existing = d.id ? await db.transfers.get(d.id) : undefined;
+    if (existing) return { transfer: existing, addedFamilies: [], negative: [] };
     const short: string[] = [];
     for (const i of items) {
       const p = await db.products.get(i.productId);
@@ -172,7 +177,7 @@ export async function createTransfer(d: TransferDraft, opts: { allowShort?: bool
     const last = await db.transfers.orderBy('number').last();
     const t = nowIso();
     const transfer: Transfer = {
-      id: uuid(),
+      id: d.id ?? uuid(),
       createdAt: t,
       updatedAt: t,
       number: (last?.number ?? 0) + 1,

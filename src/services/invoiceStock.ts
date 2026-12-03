@@ -234,12 +234,21 @@ export async function recentIngresos(productIds: string[], origins: MovementOrig
 
 /** Aviso antes de cargar una factura: lo mismo pudo haber entrado ya por remito en estos días. */
 export async function doubleLoadWarning(invoiceId: string | undefined, items: InvoiceItem[] = []): Promise<string | undefined> {
-  const recent = await recentIngresos(loadableItems(items).map((i) => i.productId!), ['asistente', 'manual'], 10, invoiceId);
+  const loadable = loadableItems(items);
+  const qtyOf = new Map<string, number>();
+  for (const i of loadable) qtyOf.set(i.productId!, round3((qtyOf.get(i.productId!) ?? 0) + (i.stockQty ?? 0)));
+  // Sólo avisa si parece la misma mercadería: un ingreso a mano de la misma cantidad. Los conteos,
+  // ajustes, stock inicial y producción no son entregas de un proveedor.
+  const recent = (await recentIngresos([...qtyOf.keys()], ['asistente', 'manual'], 10, invoiceId))
+    .filter((r) => !NOT_A_DELIVERY.test(r.reason ?? '') && round3(r.qty) === qtyOf.get(r.productId));
   if (!recent.length) return undefined;
   const byProduct = new Map<string, RecentEntry>();
   for (const r of recent) if (!byProduct.has(r.productId)) byProduct.set(r.productId, r);
   const list = [...byProduct.values()].slice(0, 5).map((r) => `${r.name} (+${fmtQty(r.qty)} el ${new Date(r.at).toLocaleDateString('es-AR')}${r.reason ? `, ${r.reason}` : ''})`);
   return `En los últimos días ya entró mercadería de: ${list.join('; ')}${byProduct.size > 5 ? ` y ${byProduct.size - 5} más` : ''}. Si es la misma de esta factura, no la cargues de nuevo.`;
 }
+
+/** Motivos de ingresos que no son una entrega de mercadería. */
+export const NOT_A_DELIVERY = /stock inicial|ajuste|conteo|correcci|producci|deshacer|anulaci|puesta en cero/i;
 
 const fmtQty = (n: number) => String(round3(n)).replace('.', ',');

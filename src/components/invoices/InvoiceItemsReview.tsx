@@ -29,6 +29,10 @@ function packName(unit?: string): string {
  * suma en su unidad de stock. Lo que la IA reconoció seguro queda en verde; lo demás se confirma.
  * Si un renglón no está en el catálogo, se puede crear el producto ahí mismo.
  */
+/** Total del renglón: cantidad × precio, redondeado a centavos. */
+const lineTotalOf = (price: number | undefined, qty: number | undefined) =>
+  price != null && price > 0 && qty != null ? Math.round(price * qty * 100) / 100 : undefined;
+
 export function InvoiceItemsReview({ items, onChange, products, lk, supplierId, readOnly, manualHint }: {
   items: InvoiceItem[];
   onChange: (items: InvoiceItem[]) => void;
@@ -64,7 +68,10 @@ export function InvoiceItemsReview({ items, onChange, products, lk, supplierId, 
     setAdding(false);
   };
   const setManualQty = (item: InvoiceItem, p: Product | undefined, q: number | undefined) =>
-    set(item.id, { quantity: q ?? 0, stockQty: p && q !== undefined ? toStockQty(q, item.unit, p, lk, item.packSize) : undefined });
+    set(item.id, { quantity: q ?? 0, stockQty: p && q !== undefined ? toStockQty(q, item.unit, p, lk, item.packSize) : undefined, lineTotal: lineTotalOf(item.unitPrice, q) });
+  const setPrice = (item: InvoiceItem, v: number | undefined) =>
+    set(item.id, { unitPrice: v != null && v > 0 ? v : undefined, lineTotal: lineTotalOf(v, item.quantity) });
+  const linesSum = items.reduce((a, i) => a + (i.status !== 'ignored' ? i.lineTotal ?? 0 : 0), 0);
   const confirmAll = () => onChange(items.map((i) => (i.status === 'check' && i.productId ? { ...i, status: 'ok' } : i)));
   const canCreate = can('catalog.manage');
 
@@ -77,6 +84,7 @@ export function InvoiceItemsReview({ items, onChange, products, lk, supplierId, 
         {n('none') > 0 && <span className="badge badge-error">{n('none')} sin producto</span>}
         {missingPack > 0 && <span className="badge badge-warn">{missingPack} sin unidades por caja</span>}
         {n('ignored') > 0 && <span className="badge">{n('ignored')} {n('ignored') === 1 ? 'no va' : 'no van'} al stock</span>}
+        {linesSum > 0 && <span className="small muted">Renglones: ${fmtNumber(Math.round(linesSum * 100) / 100)}</span>}
         <span className="grow" />
         {!readOnly && n('check') > 0 && <button type="button" className="btn btn-sm" onClick={confirmAll}><Check size={15} aria-hidden /> Confirmar sugeridos</button>}
       </div>}
@@ -126,6 +134,16 @@ export function InvoiceItemsReview({ items, onChange, products, lk, supplierId, 
                         <span className="small muted">Compré</span>
                         <NumberInput value={item.quantity} min={0} onChange={(v) => setManualQty(item, p, v)} aria-label={`Cantidad comprada de ${item.description}`} />
                         <span className="small">{item.unit ?? unit}</span>
+                        {p.purchaseFactor > 1 && item.unit && item.unit !== unit && (
+                          <span className="small muted" title="Equivalencia del producto">(1 {item.unit} = {fmtNumber(p.purchaseFactor)} {unit})</span>
+                        )}
+                      </label>
+                    )}
+                    {p && item.manual && (
+                      <label className="inv-item-qty">
+                        <span className="small muted">Precio</span>
+                        <NumberInput value={item.unitPrice} min={0} onChange={(v) => setPrice(item, v)} placeholder="opcional" aria-label={`Precio unitario de ${item.description}`} />
+                        <span className="small">$ por {item.unit ?? unit}</span>
                       </label>
                     )}
                     {p && (
