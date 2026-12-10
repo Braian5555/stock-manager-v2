@@ -260,6 +260,8 @@ export interface Settings extends BaseEntity {
    * la conexión opcional en Configuración → Integraciones.
    */
   maxirest?: boolean;
+  /** Dirección del servidor propio que lee Maxirest Connect (Cloudflare). Las claves viven ahí, nunca acá. */
+  maxirestConnectUrl?: string;
   /** Descontar del stock las recetas de la carta al cerrar cada pedido (si falta: sí). */
   salonStock?: boolean;
   /**
@@ -474,6 +476,10 @@ export interface Outlet extends BaseEntity {
   ticketHeader?: string;
   /** Cómo se llama este depósito/punto en Maxirest (para el Excel de importación). */
   maxirestName?: string;
+  /** Número de cliente de Maxirest de este local (Maxirest Connect: cada local es un cliente). */
+  maxirestClient?: string;
+  /** Artículos de la carta de Maxirest de ESTE local (cod_art) → producto de Orillas y cuántas unidades resta cada venta. */
+  maxirestLinks?: Record<string, MaxirestArticleLink>;
   active: boolean;
   /** Familias que maneja el punto: sus productos aparecen en el stock del punto (aunque estén en 0) y se cuentan. */
   categoryIds?: ID[];
@@ -481,6 +487,14 @@ export interface Outlet extends BaseEntity {
   minStock?: Record<ID, number>;
   /** Plano del salón de este local (armados, piso, elementos, candado). */
   floorPlan?: FloorPlanConfig;
+}
+
+export interface MaxirestArticleLink {
+  productId: ID;
+  /** Unidades del producto por cada artículo vendido (1 por defecto; 6 si el artículo es un pack de 6). */
+  factor?: number;
+  /** Nombre del artículo en Maxirest (para mostrarlo). */
+  name?: string;
 }
 
 export interface TransferItem {

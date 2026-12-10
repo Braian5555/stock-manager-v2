@@ -221,3 +221,87 @@ describe('conectar Maxirest en un paso', () => {
     }
   });
 });
+
+describe('worker: Maxirest Connect (sólo lectura)', () => {
+  const MENV = { MAXIREST_EMAIL: 'portal@example.com', MAXIREST_PASS: 'secreta', MAXIREST_COD_CLI: '49286, 49281' };
+  const API = 'https://api-mconn.maxisistemas.com.ar';
+  function mconn(opts: { loginOk?: boolean; expireFirst?: boolean } = {}) {
+    const net = fakeNet();
+    const seen: { url: string; init?: RequestInit }[] = [];
+    let logins = 0;
+    let first = true;
+    const f = async (url: string, init?: RequestInit) => {
+      if (!url.startsWith(API)) return net.f(url, init);
+      seen.push({ url, init });
+      if (url === `${API}/login`) {
+        logins++;
+        if (opts.loginOk === false) return new Response(JSON.stringify({ resultCode: 'ERROR', resultDescription: 'Credenciales inválidas' }));
+        return new Response(JSON.stringify({ resultId: '1200', resultCode: 'SUCCESS', content: { tokenAccess: `tok${logins}`, aliveTime: 3600 } }));
+      }
+      if (opts.expireFirst && first) { first = false; return new Response('{}', { status: 401 }); }
+      return new Response(JSON.stringify({ resultCode: 'SUCCESS', content: { ok: url } }));
+    };
+    return { f, seen, logins: () => logins };
+  }
+  const mreq = async (path: string, method = 'GET', body?: unknown) =>
+    new Request(`https://worker.example/v1/maxirest/connect${path}`, {
+      method,
+      headers: { Origin: ORIGIN, Authorization: `Bearer ${await token()}`, 'X-Workspace': 'ws_123', 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+
+  it('sin secretos avisa qué falta; con secretos la salud lo informa', async () => {
+    worker._test.resetMaxirest();
+    expect((await handle(await mreq('/articulos'), {}, mconn().f)).status).toBe(503);
+    const h = await (await handle(new Request('https://worker.example/v1/maxirest/health', { headers: { Origin: ORIGIN } }), MENV, mconn().f)).json();
+    expect(h).toEqual({ ok: true, maxirest: 'configurado', clientes: ['49286', '49281'] });
+  });
+
+  it('hace login una vez, reusa la llave y lee artículos, ventas y fechas', async () => {
+    worker._test.resetMaxirest();
+    const m = mconn();
+    const a = await handle(await mreq('/articulos'), MENV, m.f);
+    expect(a.status).toBe(200);
+    expect((await handle(await mreq('/ventas?from=2026-12-09&to=2026-12-09'), MENV, m.f)).status).toBe(200);
+    expect((await handle(await mreq('/dates/invoice'), MENV, m.f)).status).toBe(200);
+    expect(m.logins()).toBe(1);
+    const login = m.seen.find((s) => s.url.endsWith('/login'))!;
+    expect(JSON.parse(String(login.init?.body))).toEqual({ email: 'portal@example.com', pass: 'secreta', cod_cli: '49286' });
+    const urls = m.seen.map((s) => s.url);
+    expect(urls).toContain(`${API}/estadisticasmaster/articulos`);
+    expect(urls).toContain(`${API}/estadisticas/fullinvoicebydate?from=2026-12-09&to=2026-12-09`);
+    expect(urls).toContain(`${API}/estadisticas/dates/invoice`);
+    expect(m.seen.filter((s) => !s.url.endsWith('/login')).every((s) => new Headers(s.init?.headers).get('Authorization') === 'Bearer tok1')).toBe(true);
+  });
+
+  it('compras va por POST con fechas validadas; otro cliente pide su propia llave', async () => {
+    worker._test.resetMaxirest();
+    const m = mconn();
+    expect((await handle(await mreq('/compras', 'POST', { from: '2026-12-01', to: '2026-12-09', num: 'A-1-1' }), MENV, m.f)).status).toBe(200);
+    const c = m.seen.find((s) => s.url === `${API}/estadisticas/compras`)!;
+    expect(JSON.parse(String(c.init?.body))).toEqual({ from: '2026-12-01', to: '2026-12-09', provdr: '', num: 'A-1-1' });
+    expect((await handle(await mreq('/insumos?cli=49281'), MENV, m.f)).status).toBe(200);
+    expect(m.logins()).toBe(2);
+    expect((await handle(await mreq('/insumos?cli=11111'), MENV, m.f)).status).toBe(400);
+  });
+
+  it('rechaza consultas no permitidas, fechas mal escritas y sesiones ajenas', async () => {
+    worker._test.resetMaxirest();
+    const m = mconn();
+    expect((await handle(await mreq('/stock-adjustments', 'POST', { a: 1 }), MENV, m.f)).status).toBe(404);
+    expect((await handle(await mreq('/ventas?from=ayer'), MENV, m.f)).status).toBe(400);
+    expect((await handle(new Request('https://worker.example/v1/maxirest/connect/articulos', { headers: { Origin: ORIGIN } }), MENV, m.f)).status).toBe(401);
+    expect(m.seen).toHaveLength(0);
+  });
+
+  it('login rechazado → 502 con el motivo; llave vencida → se renueva una vez', async () => {
+    worker._test.resetMaxirest();
+    const bad = await handle(await mreq('/articulos'), MENV, mconn({ loginOk: false }).f);
+    expect(bad.status).toBe(502);
+    expect((await bad.json()).message).toContain('Credenciales inválidas');
+    worker._test.resetMaxirest();
+    const m = mconn({ expireFirst: true });
+    expect((await handle(await mreq('/proveedores'), MENV, m.f)).status).toBe(200);
+    expect(m.logins()).toBe(2);
+  });
+});

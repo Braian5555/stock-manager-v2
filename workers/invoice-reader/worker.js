@@ -101,10 +101,95 @@ async function isMember(wsId, token, uid, fetchImpl = fetch) {
 /** Operaciones del contrato PWA ⇄ gateway (docs/maxirest.md). */
 const MAXIREST_OPERATIONS = ['getProducts', 'getCategories', 'getUnits', 'getLocations', 'getStock', 'getMovements', 'getInventory', 'createStockAdjustment', 'updateInventory', 'createOrder'];
 
-/** Gateway de Maxirest. Cambiar a 'supported' SÓLO lo implementado y probado contra Maxirest real. */
+/**
+ * Maxirest Connect (sólo LECTURA). Secretos en Cloudflare:
+ *   MAXIREST_EMAIL, MAXIREST_PASS  → usuario del portal de partners (nunca en la app)
+ *   MAXIREST_COD_CLI               → número(s) de cliente, separados por coma (ej. "49286")
+ *   MAXIREST_API_URL (opcional)    → por defecto https://api-mconn.maxisistemas.com.ar
+ * Rutas (GET, salvo compras): /v1/maxirest/connect/articulos | insumos | proveedores | dates/invoice | dates/compras
+ *   | ventas?from=AAAA-MM-DD&to=AAAA-MM-DD   y   POST /v1/maxirest/connect/compras {from,to,provdr,num}
+ *   ?cli=NÚMERO elige el cliente (si hay varios). Nunca se escribe en Maxirest.
+ */
+const MAXIREST_DEFAULT_URL = 'https://api-mconn.maxisistemas.com.ar';
+const CONNECT_GET = {
+  '/articulos': 'estadisticasmaster/articulos',
+  '/insumos': 'estadisticasmaster/insumos',
+  '/proveedores': 'estadisticasmaster/proveedores',
+  '/dates/invoice': 'estadisticas/dates/invoice',
+  '/dates/compras': 'estadisticas/dates/compras',
+};
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+let mconnTokens = {};
+
+const maxirestConfigured = (env) => !!(env.MAXIREST_EMAIL && env.MAXIREST_PASS && env.MAXIREST_COD_CLI);
+const maxirestClients = (env) => String(env.MAXIREST_COD_CLI ?? '').split(',').map((c) => c.trim()).filter(Boolean);
+
+/** Llave de Maxirest Connect para un cliente (dura 1 hora; se renueva 5 minutos antes). */
+async function mconnToken(env, cli, fetchImpl, now = Date.now()) {
+  const cached = mconnTokens[cli];
+  if (cached && now < cached.until) return cached.token;
+  const base = env.MAXIREST_API_URL || MAXIREST_DEFAULT_URL;
+  const r = await fetchImpl(`${base}/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: env.MAXIREST_EMAIL, pass: env.MAXIREST_PASS, cod_cli: cli }),
+  });
+  let j = {};
+  try { j = await r.json(); } catch { /* respuesta no JSON */ }
+  const token = j?.content?.tokenAccess;
+  if (!r.ok || j?.resultCode !== 'SUCCESS' || !token) {
+    throw new Error(`Maxirest no aceptó el login (${j?.resultDescription || r.status}). Revisá MAXIREST_EMAIL, MAXIREST_PASS y MAXIREST_COD_CLI.`);
+  }
+  const alive = Number(j.content.aliveTime) || 3600;
+  mconnTokens[cli] = { token, until: now + Math.max(60, alive - 300) * 1000 };
+  return token;
+}
+
+async function maxirestConnect(request, env, sub, url, h, fetchImpl) {
+  if (!maxirestConfigured(env)) return reply(503, { message: 'Faltan los secretos MAXIREST_EMAIL, MAXIREST_PASS y MAXIREST_COD_CLI en Cloudflare.' }, h);
+  const clients = maxirestClients(env);
+  const cli = url.searchParams.get('cli') || clients[0];
+  if (!clients.includes(cli)) return reply(400, { message: `Cliente ${cli} no configurado.` }, h);
+  const base = env.MAXIREST_API_URL || MAXIREST_DEFAULT_URL;
+  let target;
+  let init = { method: 'GET' };
+  if (request.method === 'GET' && CONNECT_GET[sub]) {
+    target = `${base}/${CONNECT_GET[sub]}`;
+  } else if (request.method === 'GET' && sub === '/ventas') {
+    const from = url.searchParams.get('from') ?? '';
+    const to = url.searchParams.get('to') ?? from;
+    if (!ISO_DAY.test(from) || !ISO_DAY.test(to)) return reply(400, { message: 'Fechas inválidas (AAAA-MM-DD).' }, h);
+    target = `${base}/estadisticas/fullinvoicebydate?from=${from}&to=${to}`;
+  } else if (request.method === 'POST' && sub === '/compras') {
+    let b = {};
+    try { b = await request.json(); } catch { /* cuerpo vacío */ }
+    if (!ISO_DAY.test(b.from ?? '') || !ISO_DAY.test(b.to ?? b.from ?? '')) return reply(400, { message: 'Fechas inválidas (AAAA-MM-DD).' }, h);
+    target = `${base}/estadisticas/compras`;
+    init = { method: 'POST', body: JSON.stringify({ from: b.from, to: b.to ?? b.from, provdr: String(b.provdr ?? ''), num: String(b.num ?? '') }) };
+  } else {
+    return reply(404, { message: 'Consulta de Maxirest no permitida.' }, h);
+  }
+  let token;
+  try {
+    token = await mconnToken(env, cli, fetchImpl);
+  } catch (e) {
+    return reply(502, { message: e.message }, h);
+  }
+  const call = (t) => fetchImpl(target, { ...init, headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' } });
+  let r = await call(token);
+  if (r.status === 401 || r.status === 403) {
+    delete mconnTokens[cli];
+    try { r = await call(await mconnToken(env, cli, fetchImpl)); } catch (e) { return reply(502, { message: e.message }, h); }
+  }
+  // Se devuelve tal cual (sin interpretarlo: el plan gratis tiene poco tiempo de CPU).
+  return new Response(r.body, { status: r.status, headers: { ...h, 'Content-Type': 'application/json; charset=utf-8' } });
+}
+
+/** Gateway de Maxirest. Las operaciones del contrato siguen pendientes; /connect/... es lectura real. */
 async function maxirest(request, env, route, h, fetchImpl) {
-  if (route === '/health') return reply(200, { ok: true, maxirest: env.MAXIREST_API_URL ? 'configurado' : 'not_enabled' }, h);
-  if (route === '/capabilities') return reply(200, { capabilities: Object.fromEntries(MAXIREST_OPERATIONS.map((op) => [op, 'pending_enablement'])) }, h);
+  const configured = maxirestConfigured(env);
+  if (route === '/health') return reply(200, { ok: true, maxirest: configured ? 'configurado' : 'not_enabled', ...(configured ? { clientes: maxirestClients(env) } : {}) }, h);
+  if (route === '/capabilities') return reply(200, { capabilities: Object.fromEntries(MAXIREST_OPERATIONS.map((op) => [op, 'pending_enablement'])), connect: configured ? 'read_only' : 'not_configured' }, h);
   // El resto toca datos del negocio: sesión de Stock Manager y miembro del espacio.
   const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   let uid;
@@ -114,6 +199,7 @@ async function maxirest(request, env, route, h, fetchImpl) {
     return reply(401, { message: e.message }, h);
   }
   if (!(await isMember(request.headers.get('X-Workspace'), token, uid, fetchImpl))) return reply(403, { message: 'No sos miembro de este espacio de trabajo.' }, h);
+  if (route.startsWith('/connect/')) return maxirestConnect(request, env, route.slice('/connect'.length), new URL(request.url), h, fetchImpl);
   if (request.method === 'POST' && !request.headers.get('Idempotency-Key')) return reply(400, { message: 'Falta Idempotency-Key' }, h);
   return reply(501, { message: 'Maxirest todavía no habilitó esta operación.' }, h);
 }
@@ -190,4 +276,4 @@ async function handle(request, env, fetchImpl = fetch) {
 }
 
 // Sólo `default`: Cloudflare trata otros exports como puntos de entrada. `_test` lo usan las pruebas.
-export default { fetch: (request, env) => handle(request, env), _test: { handle, verifyIdToken, isMember, MODEL, GEMINI_MODELS } };
+export default { fetch: (request, env) => handle(request, env), _test: { handle, verifyIdToken, isMember, MODEL, GEMINI_MODELS, resetMaxirest: () => { mconnTokens = {}; } } };

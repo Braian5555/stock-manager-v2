@@ -12,6 +12,10 @@ espacio en Firestore con la sesión del propio usuario), y reenvía el pedido si
 - **Gateway de Maxirest** (`/v1/maxirest/health`, `/capabilities`, y las operaciones del contrato de `docs/maxirest.md`):
   hoy todo *pendiente de habilitación* (501). Las operaciones con datos piden la sesión de Firebase y ser miembro del espacio.
   Cuando Maxirest entregue acceso, se implementan en `maxirest()` con secretos `MAXIREST_*`.
+- **Maxirest Connect (sólo lectura)** — `/v1/maxirest/connect/...`: `articulos`, `insumos`, `proveedores`,
+  `dates/invoice`, `dates/compras`, `ventas?from&to` y `POST compras`. Secretos: `MAXIREST_EMAIL`, `MAXIREST_PASS`
+  (usuario del portal de partners) y `MAXIREST_COD_CLI` (números de cliente separados por coma; cada local es un cliente).
+  Opcional `MAXIREST_API_URL` (por defecto `https://api-mconn.maxisistemas.com.ar`). Nunca escribe en Maxirest.
 
 Instalar: Cloudflare → Workers & Pages → Create → Worker → *Edit code* → pegar `worker.js` → Deploy.
 En la app: Configuración → Lectura con IA → pegar la dirección `https://….workers.dev`.

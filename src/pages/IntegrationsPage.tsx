@@ -21,11 +21,12 @@ import { ReadinessPanel } from '../components/integrations/ReadinessPanel';
 import { MaxirestConnectCard } from '../components/integrations/MaxirestConnectCard';
 import { MappingPanel } from '../components/integrations/MappingPanel';
 import { ExcelBridgePanel } from '../components/integrations/ExcelBridgePanel';
+import { MaxirestSalesPanel } from '../components/integrations/MaxirestSalesPanel';
 import { SyncQueuePanel } from '../components/integrations/SyncQueuePanel';
 import { Badge, Field, PageHeader, Segmented, Select } from '../components/ui';
 import { fmtDateTime } from '../utils/format';
 
-type Tab = 'preparacion' | 'estado' | 'vinculos' | 'excel' | 'cola';
+type Tab = 'ventas' | 'preparacion' | 'estado' | 'vinculos' | 'excel' | 'cola';
 const STATUS_TONE = { no_configurado: '', configurado: 'info', conectado: 'ok', error: 'error', desconectado: 'warn' } as const;
 
 export function IntegrationsPage() {
@@ -34,7 +35,7 @@ export function IntegrationsPage() {
   const { run, confirm, notify } = useFeedback();
   const [wizard, setWizard] = useState(false);
   const [params] = useSearchParams();
-  const [tab, setTab] = useState<Tab>((['preparacion', 'estado', 'vinculos', 'excel', 'cola'] as Tab[]).find((t) => t === params.get('tab')) ?? 'preparacion');
+  const [tab, setTab] = useState<Tab>((['ventas', 'preparacion', 'estado', 'vinculos', 'excel', 'cola'] as Tab[]).find((t) => t === params.get('tab')) ?? 'ventas');
   const [caps, setCaps] = useState<CapabilityMap | null>(null);
   const [results, setResults] = useState<StepResult[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -137,7 +138,7 @@ export function IntegrationsPage() {
       </details>
 
       <div style={{ margin: '16px 0 12px' }}>
-        <Segmented<Tab> label="Secciones" value={tab} onChange={setTab} options={[{ value: 'preparacion', label: 'Preparar datos' }, { value: 'excel', label: 'Excel' }, { value: 'vinculos', label: 'Vínculos' }, { value: 'cola', label: 'Pendientes' }, { value: 'estado', label: 'Detalle técnico' }]} />
+        <Segmented<Tab> label="Secciones" value={tab} onChange={setTab} options={[{ value: 'ventas', label: 'Ventas de Maxirest' }, { value: 'preparacion', label: 'Preparar datos' }, { value: 'excel', label: 'Excel' }, { value: 'vinculos', label: 'Vínculos' }, { value: 'cola', label: 'Pendientes' }, { value: 'estado', label: 'Detalle técnico' }]} />
       </div>
 
       {tab === 'estado' && (
@@ -170,6 +171,7 @@ export function IntegrationsPage() {
           </div>
         </section>
       )}
+      {tab === 'ventas' && <section className="card card-pad" aria-label="Ventas de Maxirest"><MaxirestSalesPanel /></section>}
       {tab === 'preparacion' && <section className="card card-pad" aria-label="Preparación para Maxirest"><ReadinessPanel /></section>}
       {tab === 'vinculos' && <section className="card card-pad"><MappingPanel /></section>}
       {tab === 'excel' && <section className="card card-pad"><ExcelBridgePanel onImported={() => setTab('vinculos')} /></section>}

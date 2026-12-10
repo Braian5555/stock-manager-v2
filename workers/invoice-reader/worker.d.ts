@@ -7,6 +7,7 @@ declare const worker: {
     verifyIdToken(token: string, fetchImpl?: Fetch, now?: number): Promise<string>;
     isMember(wsId: string, token: string, uid: string, fetchImpl?: Fetch): Promise<boolean>;
     MODEL: string;
+    resetMaxirest(): void;
   };
 };
 export default worker;
