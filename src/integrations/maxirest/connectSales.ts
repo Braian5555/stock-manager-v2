@@ -10,7 +10,7 @@
  */
 import { cloudSession } from '../../cloud/cloudService';
 import { db } from '../../database/db';
-import type { MaxirestArticleLink, Outlet, Product } from '../../models';
+import type { MaxirestArticleLink, MaxirestComponent, Outlet, Product } from '../../models';
 import { getSettings } from '../../services/settingsService';
 import { applyMovement, outletStockOf } from '../../services/stockService';
 import { normalize } from '../../utils/format';
@@ -30,13 +30,44 @@ export interface SalesDay {
   credits: number;
 }
 
+export interface PreviewPart {
+  product: Product;
+  /** Lo que sale por cada artículo vendido. */
+  per: number;
+  /** Total a restar (vendidos × per). */
+  units: number;
+  stock: number;
+}
+
 export interface PreviewLine extends SaleLine {
   link?: MaxirestArticleLink;
-  product?: Product;
-  /** Unidades del producto a restar (qty × factor). */
-  units: number;
-  stock?: number;
+  /** Productos que salen por esta venta (vacío = sin vincular). */
+  parts: PreviewPart[];
   suggestion?: Product;
+}
+
+/** Componentes de un vínculo (los de un solo producto se leen como un componente). */
+export function linkComponents(link: MaxirestArticleLink | undefined): MaxirestComponent[] {
+  if (!link) return [];
+  if (link.components?.length) return link.components;
+  return link.productId ? [{ productId: link.productId, qty: link.factor || 1 }] : [];
+}
+
+/** "1", "0,5", "1/8" (una cada 8 ventas) → número; undefined si no se entiende. */
+export function parsePer(text: string): number | undefined {
+  const t = text.trim().replace(',', '.');
+  const frac = /^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(t);
+  const n = frac ? Number(frac[1]) / Number(frac[2]) : Number(t);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 1e6) / 1e6 : undefined;
+}
+
+/** Cómo mostrar lo que sale por venta: 1 → "1", 0,125 → "1/8", 0,3 → "0,3". */
+export function fmtPer(n: number): string {
+  if (n > 0 && n < 1) {
+    const inv = 1 / n;
+    if (Math.abs(inv - Math.round(inv)) < 1e-6) return `1/${Math.round(inv)}`;
+  }
+  return String(Math.round(n * 1000) / 1000).replace('.', ',');
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -135,7 +166,7 @@ export async function fetchSales(cli: string, day: string, fetchImpl?: typeof fe
   return parseSales(await connect(`/ventas?from=${day}&to=${day}&cli=${encodeURIComponent(cli)}`, fetchImpl));
 }
 
-/** Arma la vista previa: vínculo, producto, unidades a restar y stock actual del punto. */
+/** Arma la vista previa: qué productos salen por cada artículo, cuánto y el stock actual del punto. */
 export async function previewSales(outlet: Outlet, day: SalesDay): Promise<PreviewLine[]> {
   const products = (await db.products.toArray()).filter((p) => p.active !== false);
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -143,16 +174,13 @@ export async function previewSales(outlet: Outlet, day: SalesDay): Promise<Previ
   const out: PreviewLine[] = [];
   for (const l of day.lines) {
     const link = outlet.maxirestLinks?.[l.code];
-    const product = link ? byId.get(link.productId) : undefined;
-    const units = Math.round(l.qty * (link?.factor || 1) * 1000) / 1000;
-    out.push({
-      ...l,
-      link,
-      product,
-      units,
-      stock: product ? await outletStockOf(outlet.id, product.id) : undefined,
-      suggestion: product ? undefined : byName.get(normalize(l.name)),
-    });
+    const parts: PreviewPart[] = [];
+    for (const c of linkComponents(link)) {
+      const product = byId.get(c.productId);
+      if (!product) continue;
+      parts.push({ product, per: c.qty, units: Math.round(l.qty * c.qty * 1000) / 1000, stock: await outletStockOf(outlet.id, product.id) });
+    }
+    out.push({ ...l, link, parts, suggestion: parts.length ? undefined : byName.get(normalize(l.name)) });
   }
   return out;
 }
@@ -166,7 +194,15 @@ export async function linkArticle(outletId: string, code: string, link: Maxirest
   await db.outlets.update(outletId, { maxirestLinks: next, updatedAt: nowIso() });
 }
 
-export const salesKey = (cli: string, day: string, code: string) => `mx-venta:${cli}:${day}:${code}`;
+/** Guarda los productos que salen por un artículo (lista vacía = desvincular). */
+export async function setArticleComponents(outletId: string, code: string, name: string, components: MaxirestComponent[]): Promise<void> {
+  const clean = components.filter((c) => c.productId && c.qty > 0);
+  if (!clean.length) return linkArticle(outletId, code, null);
+  const uniq = [...new Map(clean.map((c) => [c.productId, c])).values()];
+  await linkArticle(outletId, code, uniq.length === 1 ? { productId: uniq[0].productId, factor: uniq[0].qty, name } : { productId: uniq[0].productId, components: uniq, name });
+}
+
+export const salesKey = (cli: string, day: string, code: string, productId: string) => `mx-venta:${cli}:${day}:${code}:${productId}`;
 
 export interface ApplyResult {
   applied: number;
@@ -175,31 +211,34 @@ export interface ApplyResult {
   short: number;
 }
 
-/** Resta del stock del punto lo vendido (sólo artículos vinculados). Idempotente por cliente+día+artículo. */
+/** Resta del stock del punto lo vendido (sólo artículos vinculados). Idempotente por cliente+día+artículo+producto. */
 export async function applySales(outlet: Outlet, day: string, lines: PreviewLine[]): Promise<ApplyResult> {
   const cli = outlet.maxirestClient;
   if (!cli) throw new Error('Este punto no tiene número de cliente de Maxirest.');
   const res: ApplyResult = { applied: 0, repeated: 0, unlinked: 0, short: 0 };
   const [y, m, d] = day.split('-');
   for (const l of lines) {
-    if (!l.product || !l.link) {
+    if (!l.parts.length) {
       res.unlinked++;
       continue;
     }
-    const r = await applyMovement({
-      productId: l.product.id,
-      type: l.units >= 0 ? 'venta' : 'devolucion',
-      delta: -l.units,
-      reason: `Venta Maxirest ${outlet.name} ${d}/${m}/${y}: ${l.qty} × ${l.name}`,
-      origin: 'importacion',
-      sourceSystem: 'maxirest',
-      idempotencyKey: salesKey(cli, day, l.code),
-      outletId: outlet.id,
-    });
-    if (r.duplicate) res.repeated++;
-    else {
-      res.applied++;
-      if (/no alcanzaba/.test(r.movement.reason ?? '')) res.short++;
+    for (const part of l.parts) {
+      if (!part.units) continue;
+      const r = await applyMovement({
+        productId: part.product.id,
+        type: part.units >= 0 ? 'venta' : 'devolucion',
+        delta: -part.units,
+        reason: `Venta Maxirest ${outlet.name} ${d}/${m}/${y}: ${l.qty} × ${l.name}`,
+        origin: 'importacion',
+        sourceSystem: 'maxirest',
+        idempotencyKey: salesKey(cli, day, l.code, part.product.id),
+        outletId: outlet.id,
+      });
+      if (r.duplicate) res.repeated++;
+      else {
+        res.applied++;
+        if (/no alcanzaba/.test(r.movement.reason ?? '')) res.short++;
+      }
     }
   }
   return res;

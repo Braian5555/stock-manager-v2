@@ -489,10 +489,19 @@ export interface Outlet extends BaseEntity {
   floorPlan?: FloorPlanConfig;
 }
 
+/** Un producto que sale del stock por cada artículo vendido (qty puede ser fracción: 1/8 = 1 bolsa cada 8 ventas). */
+export interface MaxirestComponent {
+  productId: ID;
+  qty: number;
+}
+
 export interface MaxirestArticleLink {
+  /** Producto principal (vínculos de un solo producto). */
   productId: ID;
   /** Unidades del producto por cada artículo vendido (1 por defecto; 6 si el artículo es un pack de 6). */
   factor?: number;
+  /** Si el artículo lleva varios productos (plato): cada uno con lo que sale por venta. Reemplaza productId/factor. */
+  components?: MaxirestComponent[];
   /** Nombre del artículo en Maxirest (para mostrarlo). */
   name?: string;
 }

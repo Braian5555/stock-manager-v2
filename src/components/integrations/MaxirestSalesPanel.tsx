@@ -1,15 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CloudDownload, Link2, PlugZap, Unlink } from 'lucide-react';
+import { CloudDownload, Link2, PlugZap, Plus, X } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { db } from '../../database/db';
-import type { Outlet } from '../../models';
+import type { MaxirestComponent, Outlet } from '../../models';
 import {
-  applySales, connectHealth, fetchSales, fetchSalesDates, linkArticle, previewSales, type PreviewLine, type SalesDay,
+  applySales, connectHealth, fetchSales, fetchSalesDates, fmtPer, linkComponents, parsePer, previewSales, setArticleComponents, type PreviewLine, type SalesDay,
 } from '../../integrations/maxirest/connectSales';
 import { updateSettings } from '../../services/settingsService';
 import { useFeedback } from '../../store/feedback';
 import { useSettings } from '../../store/settings';
-import { Badge, CommitInput, Field, Input, NumberInput, Select } from '../ui';
+import { Badge, CommitInput, Field, Input, Select } from '../ui';
 import { fmtNumber } from '../../utils/format';
 
 const yesterday = () => {
@@ -64,17 +64,28 @@ export function MaxirestSalesPanel() {
     if (!r.s.tickets) notify(`Maxirest no tiene ventas de ${outlet.name} para ese día.`, { tone: 'info' });
   };
 
-  const setLink = async (l: PreviewLine, productName: string, factor?: number) => {
+  /** Guarda los productos que salen por el artículo y refresca la vista previa. */
+  const saveParts = async (l: PreviewLine, comps: MaxirestComponent[]) => {
     if (!outlet || !sales) return;
-    const p = active.find((x) => x.name === productName.trim());
-    if (productName.trim() && !p) return notify('Elegí un producto de la lista.', { tone: 'error' });
-    await run(() => linkArticle(outlet.id, l.code, p ? { productId: p.id, factor: factor ?? l.link?.factor ?? 1, name: l.name } : null));
+    await run(() => setArticleComponents(outlet.id, l.code, l.name, comps));
     await refresh(outlet, sales);
   };
+  const addPart = async (l: PreviewLine, productName: string) => {
+    const p = active.find((x) => x.name === productName.trim());
+    if (!productName.trim()) return;
+    if (!p) return notify('Elegí un producto de la lista.', { tone: 'error' });
+    await saveParts(l, [...linkComponents(l.link), { productId: p.id, qty: 1 }]);
+  };
+  const setPer = async (l: PreviewLine, productId: string, text: string) => {
+    const per = parsePer(text);
+    if (!per) return notify('Poné cuánto sale por venta: 1, 2, 0,5 o 1/8 (uno cada 8 ventas).', { tone: 'error' });
+    await saveParts(l, linkComponents(l.link).map((c) => (c.productId === productId ? { ...c, qty: per } : c)));
+  };
+  const removePart = (l: PreviewLine, productId: string) => saveParts(l, linkComponents(l.link).filter((c) => c.productId !== productId));
 
   const apply = async () => {
     if (!outlet || !lines) return;
-    const linked = lines.filter((l) => l.product);
+    const linked = lines.flatMap((l) => l.parts);
     const ok = await confirm({
       title: `Restar ventas de ${outlet.name}`,
       message: <p>Se van a restar del stock de <b>{outlet.name}</b> {linked.length} {linked.length === 1 ? 'producto' : 'productos'} vendidos el {day.split('-').reverse().join('/')}. Los artículos sin vincular no se tocan. Si ese día ya se aplicó, no se vuelve a restar.</p>,
@@ -87,7 +98,7 @@ export function MaxirestSalesPanel() {
     if (sales) await refresh(outlet, sales);
   };
 
-  const unlinkedCount = lines?.filter((l) => !l.product).length ?? 0;
+  const unlinkedCount = lines?.filter((l) => !l.parts.length).length ?? 0;
   const dayIncomplete = day >= today();
 
   return (
@@ -95,6 +106,7 @@ export function MaxirestSalesPanel() {
       <p className="small muted" style={{ margin: 0 }}>
         Lee de Maxirest lo vendido por cada local y lo resta del stock de ese punto. Sólo lee: nunca escribe en Maxirest.
         Las claves de Maxirest están en el servidor, no en la app.
+        Para cada artículo elegís qué productos salen por venta: una bebida es 1 × la lata; un plato puede ser 1 × pan + 1 × medallón + 1/8 × bolsa de papas (una bolsa cada 8 platos). Sin kilos.
       </p>
 
       <details className="card card-pad" open={!settings.maxirestConnectUrl || !withClient.length || undefined}>
@@ -154,22 +166,29 @@ export function MaxirestSalesPanel() {
               {lines.length > 0 && (
                 <div className="table-wrap">
                   <table className="table responsive">
-                    <thead><tr><th>Artículo de Maxirest</th><th>Vendidos</th><th>Producto de Orillas</th><th>Unid. por venta</th><th>Resta</th><th>Stock en el punto</th></tr></thead>
+                    <thead><tr><th>Artículo de Maxirest</th><th>Vendidos</th><th>Qué sale del stock por cada venta</th></tr></thead>
                     <tbody>
                       {lines.map((l) => (
                         <tr key={l.code}>
                           <td className="cell-title">{l.name}<div className="small muted" style={{ fontWeight: 400 }}>cód. {l.code}</div></td>
                           <td data-label="Vendidos">{fmtNumber(l.qty)}</td>
-                          <td data-label="Producto">
-                            <div className="row" style={{ gap: 6 }}>
-                              <CommitInput list={listId} aria-label={`Producto de Orillas para ${l.name}`} value={l.product?.name ?? ''} placeholder={l.suggestion ? `¿${l.suggestion.name}?` : 'Elegir producto…'} onCommit={(v) => void setLink(l, v)} />
-                              {!l.product && l.suggestion && <button type="button" className="btn btn-sm" title="Usar la sugerencia" onClick={() => void setLink(l, l.suggestion!.name)}><Link2 size={16} aria-hidden /></button>}
-                              {l.product && <button type="button" className="btn btn-sm btn-ghost icon-btn" aria-label={`Desvincular ${l.name}`} onClick={() => void setLink(l, '')}><Unlink size={16} aria-hidden /></button>}
+                          <td data-label="Sale del stock">
+                            <div className="stack" style={{ gap: 6 }}>
+                              {l.parts.map((part) => (
+                                <div key={part.product.id} className="row wrap" style={{ gap: 6 }}>
+                                  <CommitInput aria-label={`Cuánto sale de ${part.product.name} por cada ${l.name}`} value={fmtPer(part.per)} onCommit={(v) => void setPer(l, part.product.id, v)} style={{ maxWidth: 64 }} />
+                                  <span>× <b>{part.product.name}</b></span>
+                                  <span className="small muted">→ resta {fmtNumber(part.units)} · hay <span style={{ color: part.stock < part.units ? 'var(--out)' : undefined }}>{fmtNumber(part.stock)}</span></span>
+                                  <button type="button" className="btn btn-sm btn-ghost icon-btn" aria-label={`Quitar ${part.product.name} de ${l.name}`} onClick={() => void removePart(l, part.product.id)}><X size={14} aria-hidden /></button>
+                                </div>
+                              ))}
+                              <div className="row" style={{ gap: 6 }}>
+                                <CommitInput list={listId} aria-label={`Agregar producto a ${l.name}`} value="" placeholder={l.parts.length ? 'Agregar otro producto…' : l.suggestion ? `¿${l.suggestion.name}?` : 'Elegir producto…'} onCommit={(v) => void addPart(l, v)} />
+                                {!l.parts.length && l.suggestion && <button type="button" className="btn btn-sm" title="Usar la sugerencia" onClick={() => void addPart(l, l.suggestion!.name)}><Link2 size={16} aria-hidden /></button>}
+                                {l.parts.length > 0 && <Plus size={14} aria-hidden className="muted" />}
+                              </div>
                             </div>
                           </td>
-                          <td data-label="Unid. por venta">{l.product ? <NumberInput aria-label={`Unidades por venta de ${l.name}`} value={l.link?.factor ?? 1} min={0} step={0.001} onChange={(v) => v && v > 0 && void setLink(l, l.product!.name, v)} style={{ maxWidth: 90 }} /> : '—'}</td>
-                          <td data-label="Resta">{l.product ? fmtNumber(l.units) : <span className="muted">—</span>}</td>
-                          <td data-label="Stock en el punto">{l.stock === undefined ? '—' : <span style={{ color: l.stock < l.units ? 'var(--out)' : undefined }}>{fmtNumber(l.stock)}</span>}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -178,7 +197,7 @@ export function MaxirestSalesPanel() {
               )}
               <datalist id={listId}>{active.map((p) => <option key={p.id} value={p.name} />)}</datalist>
               <div className="row wrap">
-                <button type="button" className="btn btn-primary" disabled={!lines.some((l) => l.product) || dayIncomplete} onClick={() => void apply()}>
+                <button type="button" className="btn btn-primary" disabled={!lines.some((l) => l.parts.length) || dayIncomplete} onClick={() => void apply()}>
                   Restar del stock de {outlet?.name}
                 </button>
                 {dayIncomplete && <span className="small muted">El día todavía no terminó: se puede restar a partir de mañana.</span>}
