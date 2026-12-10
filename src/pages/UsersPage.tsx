@@ -1,6 +1,6 @@
 import { Cloud, KeyRound, Mail, Pencil, Plus, Trash2, UserCog } from 'lucide-react';
 import { useState } from 'react';
-import { PERMISSIONS, type AppUser, type Permission, type UserRole } from '../models';
+import { PERMISSIONS, type AppUser, type Permission, type UserLook, type UserRole } from '../models';
 import { PERMISSION_LABEL, PIN_RE, ROLE_LABEL, ROLE_PERMISSIONS, deleteUser, effectivePermissions, saveUser, type UserDraft } from '../services/userService';
 import { inviteEmail, useCloud } from '../cloud/cloudService';
 import { salonOn, updateSettings } from '../services/settingsService';
@@ -58,7 +58,7 @@ export function UsersPage() {
   const openEdit = (u: AppUser) => {
     setIsNew(false);
     // Los permisos que valen hoy (los roles fijos toman siempre la lista actual del rol).
-    setEditing({ id: u.id, name: u.name, role: u.role, permissions: effectivePermissions(u), active: u.active, email: u.email ?? '', outletIds: u.outletIds ?? [] });
+    setEditing({ id: u.id, name: u.name, role: u.role, permissions: effectivePermissions(u), active: u.active, email: u.email ?? '', outletIds: u.outletIds ?? [], look: u.look ?? '' });
   };
 
   const save = async () => {
@@ -146,7 +146,12 @@ export function UsersPage() {
               <Field label="Email para entrar" hint="opcional: con este email y su contraseña entra desde cualquier dispositivo vinculado a la nube">
                 <Input type="email" autoComplete="off" value={editing.email ?? ''} onChange={(e) => setEditing({ ...editing, email: e.target.value })} maxLength={120} />
               </Field>
-              <div aria-hidden />
+              <Field label="Apariencia" hint="sólo cambia los colores cuando entra este usuario">
+                <Select value={editing.look ?? ''} onChange={(e) => setEditing({ ...editing, look: e.target.value as UserLook | '' })}>
+                  <option value="">La de la empresa</option>
+                  <option value="rosa">Rosa</option>
+                </Select>
+              </Field>
               <Field label={isNew ? 'PIN' : 'PIN nuevo'} hint={isNew ? '4 a 6 números' : 'dejalo vacío para no cambiarlo'}>
                 <Input type="password" inputMode="numeric" autoComplete="new-password" value={editing.pin ?? ''} onChange={(e) => setEditing({ ...editing, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} />
               </Field>

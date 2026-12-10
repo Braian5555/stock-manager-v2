@@ -7,7 +7,7 @@
  * de los datos en la nube la siguen dando la cuenta de Google vinculada y las reglas de Firestore.
  */
 import { db } from '../database/db';
-import { PERMISSIONS, type AppUser, type Permission, type UserRole } from '../models';
+import { PERMISSIONS, type AppUser, type Permission, type UserLook, type UserRole } from '../models';
 import { nowIso, uuid } from '../utils/id';
 
 export const PERMISSION_LABEL: Record<Permission, string> = {
@@ -105,6 +105,8 @@ export interface UserDraft {
   email?: string;
   /** Locales donde trabaja. undefined = no cambiar; [] = todos. */
   outletIds?: string[];
+  /** Apariencia propia. undefined = no cambiar; '' = la de la empresa. */
+  look?: UserLook | '';
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -147,6 +149,8 @@ export async function saveUser(d: UserDraft): Promise<AppUser> {
   };
   const outletIds = d.outletIds === undefined ? prev?.outletIds : d.outletIds;
   if (outletIds?.length) user.outletIds = [...new Set(outletIds)];
+  const look = d.look === undefined ? prev?.look : d.look || undefined;
+  if (look) user.look = look;
   await db.users.put(user);
   return user;
 }

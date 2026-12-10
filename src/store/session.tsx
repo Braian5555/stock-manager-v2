@@ -159,6 +159,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setCurrentActor(status === 'unlocked' && user ? { id: user.id, name: user.name } : undefined);
   }, [status, user]);
 
+  // Apariencia propia del usuario (p. ej. rosa): sólo mientras está adentro.
+  const look = status === 'unlocked' ? user?.look : undefined;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (look) root.dataset.userLook = look;
+    else delete root.dataset.userLook;
+  }, [look]);
+
   // Con la nube también se guarda la sesión local: si después se desvincula el dispositivo,
   // la persona sigue adentro con su usuario (y puede ponerse un PIN en Usuarios).
   const userId = user?.id;

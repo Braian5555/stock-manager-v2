@@ -59,6 +59,44 @@ html.high-contrast[data-theme='dark'] { --text-2: #eef2f0; --text-3: #d5e0e0; --
 html.high-contrast :focus-visible { outline-width: 4px; outline-color: var(--primary); }
 html.high-contrast .btn { border-width: 2px; }
 
+/* Apariencia propia de un usuario: rosa. Pisa (con !important) los colores de la empresa,
+   que se aplican en línea; sólo mientras ese usuario tiene la sesión abierta. */
+html[data-user-look='rosa'] {
+  --primary: #b0336e !important;
+  --primary-ink: #ffffff !important;
+  --secondary: #6d1f45 !important;
+  --bar: #6d1f45;
+  --bar-2: #86305a;
+  --bar-text: #f7e3ec;
+  --bar-text-strong: #fff8fb;
+  --bar-accent: #f6b7d2;
+  --bg: #f5e4eb;
+  --surface: #fdf6f9;
+  --surface-2: #f8eaf0;
+  --surface-3: #efd9e3;
+  --border: #dcbccb;
+  --border-strong: #bf97aa;
+  --text: #4a1631;
+  --text-2: #6b2f4d;
+  --text-3: #85506a;
+  --shadow-raise: 0 2px 0 rgb(74 22 49 / 0.08), 0 10px 22px rgb(74 22 49 / 0.12);
+}
+html[data-user-look='rosa'][data-theme='dark'] {
+  --primary: #d9558f !important;
+  --primary-fg: color-mix(in srgb, var(--primary) 55%, #ffe3ef);
+  --bar: #2a0d1c;
+  --bar-2: #3a1428;
+  --bg: #1f0e17;
+  --surface: #2b1520;
+  --surface-2: #341b28;
+  --surface-3: #3f2231;
+  --border: #553044;
+  --border-strong: #6d4058;
+  --text: #fbeef4;
+  --text-2: #e5c6d5;
+  --text-3: #bd96a9;
+}
+
 :root[data-theme='dark'] {
   --primary-fg: color-mix(in srgb, var(--primary) 50%, #d8f0f2);
   --primary-soft: color-mix(in srgb, var(--primary) 26%, transparent);

@@ -364,7 +364,11 @@ export interface AppUser extends BaseEntity {
   email?: string;
   /** Locales donde trabaja (vacío o sin definir: todos). */
   outletIds?: ID[];
+  /** Apariencia propia de este usuario (pisa los colores de la empresa sólo cuando entra él). */
+  look?: UserLook;
 }
+
+export type UserLook = 'rosa';
 
 // ───────────────────────── Facturas recibidas ─────────────────────────
 
