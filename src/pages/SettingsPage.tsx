@@ -1,7 +1,7 @@
 import { AccessLogSection } from '../components/AccessLogSection';
 import { lazyPage } from '../utils/lazyPage';
 import {
-  ArrowDown, ArrowLeft, ArrowUp, Boxes, Building2, ChevronRight, Cloud, Copy, Download, Eye, EyeOff, ImageUp, LayoutGrid, Package, Palette, Plug,
+  ArrowDown, ArrowLeft, ArrowUp, Boxes, Building2, ChevronRight, Cloud, Copy, Download, HardDrive, Eye, EyeOff, ImageUp, LayoutGrid, Package, Palette, Plug,
   RefreshCw, RotateCcw, ShieldCheck, Smartphone, Sparkles, Stethoscope, Type, UserCog, type LucideIcon,
   LogIn, ReceiptText, Armchair, Printer, BookOpen, Wallet,
   Store,
@@ -20,8 +20,6 @@ import { useSettings } from '../store/settings';
 import { Logo } from '../components/Logo';
 import { CommitInput, Field, NumberInput, PageHeader, Segmented, StatusBadge } from '../components/ui';
 import { readableInk } from '../utils/color';
-import { WipeDataSection } from '../components/WipeDataSection';
-import { StockResetSection } from '../components/StockResetSection';
 import { AccessibilitySection } from '../components/AccessibilitySection';
 import { AIReaderSection } from '../components/AIReaderSection';
 import { FiscalSettingsSection } from '../components/FiscalSettingsSection';
@@ -668,8 +666,11 @@ function AppSection() {
           <div><button type="button" className="btn btn-sm" onClick={() => void resetConfig()}>Restablecer configuración</button></div>
         </section>
 
-        <StockResetSection />
-        <WipeDataSection />
+        <section className="card card-pad stack" aria-labelledby="respaldo-link">
+          <h2 id="respaldo-link" className="row"><HardDrive size={18} aria-hidden /> Guardar o restablecer de cero</h2>
+          <p className="small muted">Guardar toda la información en una carpeta o pen drive, y restablecer la app de cero, está en el apartado <b>Respaldo</b>.</p>
+          <div><Link to="/respaldo" className="btn btn-sm"><HardDrive size={16} aria-hidden /> Ir a Respaldo</Link></div>
+        </section>
       </div>
     </>
   );

@@ -1,5 +1,5 @@
 import { BookUser, Snowflake, UtensilsCrossed, CookingPot, ReceiptText, Store, Wallet, BookOpen, Armchair, LineChart,
-  ArrowLeftRight, BarChart3, Boxes, ClipboardCheck, Cloud, Download, Forklift, Home, MapPin, Package, Plug, Receipt, Ruler, Scale, Settings as SettingsIcon,
+  ArrowLeftRight, BarChart3, Boxes, ClipboardCheck, Cloud, Download, Forklift, HardDrive, Home, MapPin, Package, Plug, Receipt, Ruler, Scale, Settings as SettingsIcon,
   ShoppingCart, Stethoscope, Tags, Truck, UserCog, ChefHat, CakeSlice, TrendingDown, LayoutDashboard,
   type LucideIcon,
 } from 'lucide-react';
@@ -30,6 +30,7 @@ export const MODULE_PATH: Record<ModuleKey, string> = {
   salonConfig: '/salon/configuracion',
   diagnostics: '/diagnostico',
   export: '/exportar',
+  backup: '/respaldo',
   integrations: '/integraciones',
   cloud: '/nube',
   users: '/usuarios',
@@ -60,6 +61,7 @@ export const MODULE_ICON: Record<ModuleKey, LucideIcon> = {
   salonConfig: SettingsIcon,
   diagnostics: Stethoscope,
   export: Download,
+  backup: HardDrive,
   integrations: Plug,
   cloud: Cloud,
   users: UserCog,
@@ -94,7 +96,7 @@ export const MODULE_GROUPS: { title: string; keys: ModuleKey[] }[] = [
   { title: 'Operación diaria', keys: ['dashboard', 'stock', 'transfers', 'count', 'production', 'pastry', 'showcase', 'movements'] },
   { title: 'Compras', keys: ['invoices', 'orders', 'suppliers'] },
   { title: 'Catálogo', keys: ['products', 'categories', 'units', 'locations'] },
-  { title: 'Administración', keys: ['cloud', 'users', 'export', 'integrations', 'diagnostics', 'settings'] },
+  { title: 'Administración', keys: ['cloud', 'users', 'export', 'backup', 'integrations', 'diagnostics', 'settings'] },
 ];
 
 /** Permisos que habilitan cada módulo (alcanza con tener uno). */
@@ -122,6 +124,7 @@ export const MODULE_PERMISSIONS: Record<ModuleKey, Permission[]> = {
   salonConfig: ['admin'],
   diagnostics: ['admin'],
   export: ['export'],
+  backup: ['admin'],
   integrations: ['admin'],
   cloud: ['admin'],
   users: ['admin'],
@@ -196,7 +199,7 @@ export interface Section {
 }
 
 /** Grupos del menú, ordenados como en Fudo; Orillas suma el grupo Stock. */
-export type MenuGroup = 'ventas' | 'productos' | 'stock' | 'conteos' | 'compras' | 'reportes' | 'admin';
+export type MenuGroup = 'ventas' | 'productos' | 'stock' | 'conteos' | 'compras' | 'reportes' | 'respaldo' | 'admin';
 export const MENU_GROUPS: { key: MenuGroup; label: string }[] = [
   { key: 'ventas', label: 'Ventas' },
   { key: 'productos', label: 'Productos' },
@@ -204,6 +207,7 @@ export const MENU_GROUPS: { key: MenuGroup; label: string }[] = [
   { key: 'conteos', label: 'Conteos' },
   { key: 'compras', label: 'Compras y gastos' },
   { key: 'reportes', label: 'Reportes' },
+  { key: 'respaldo', label: 'Respaldo' },
   { key: 'admin', label: 'Administración' },
 ];
 
@@ -218,6 +222,8 @@ export const SECTIONS: Section[] = [
   { key: 'camara', icon: Snowflake, modules: ['showcase'], group: 'stock' },
   { key: 'productos', icon: Package, modules: ['products', 'categories', 'units', 'locations'], group: 'productos' },
   { key: 'compras', icon: Receipt, label: 'Compras', modules: ['invoices', 'orders', 'suppliers'], group: 'compras' },
+  // Respaldo: guardar todo en una carpeta / pen drive y restablecer de cero (pedido 11/12/2026).
+  { key: 'respaldo', icon: HardDrive, label: 'Respaldo', modules: ['backup'], group: 'respaldo' },
   { key: 'config', icon: SettingsIcon, modules: ['settings', 'users', 'cloud', 'export', 'integrations', 'diagnostics'], bottom: true, group: 'admin' },
 ];
 

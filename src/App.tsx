@@ -35,6 +35,7 @@ const ReconciliationPage = lazyPage(() => import('./pages/ReconciliationPage'), 
 const IntegrationsPage = lazyPage(() => import('./pages/IntegrationsPage'), 'IntegrationsPage');
 const SettingsPage = lazyPage(() => import('./pages/SettingsPage'), 'SettingsPage');
 const ExportPage = lazyPage(() => import('./pages/ExportPage'), 'ExportPage');
+const BackupPage = lazyPage(() => import('./pages/BackupPage'), 'BackupPage');
 const ReportsPage = lazyPage(() => import('./pages/ReportsPage'), 'ReportsPage');
 const HelpPage = lazyPage(() => import('./pages/HelpPages'), 'HelpPage');
 const AboutPage = lazyPage(() => import('./pages/HelpPages'), 'AboutPage');
@@ -112,6 +113,7 @@ export function App() {
                 <Route path="movimientos" element={<Guard module="movements"><MovementsPage /></Guard>} />
                 <Route path="conciliacion" element={<Guard module="reconciliation"><ReconciliationPage /></Guard>} />
                 <Route path="exportar" element={<Guard module="export"><ExportPage /></Guard>} />
+                <Route path="respaldo" element={<Guard module="backup"><BackupPage /></Guard>} />
                 <Route path="configuracion/fiscal" element={<Navigate to="/salon/configuracion/facturacion" replace />} />
                 <Route path="configuracion" element={<Guard module="settings"><SettingsPage /></Guard>} />
                 <Route path="configuracion/:section" element={<Guard module="settings"><SettingsPage /></Guard>} />

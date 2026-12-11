@@ -29,6 +29,7 @@ export const MODULES: { key: ModuleKey; label: string; primary?: boolean; locked
   { key: 'locations', label: 'Ubicaciones' },
   { key: 'reconciliation', label: 'Conciliación' },
   { key: 'export', label: 'Exportar y backup' },
+  { key: 'backup', label: 'Respaldo' },
   { key: 'cloud', label: 'Cuenta y nube' },
   { key: 'users', label: 'Usuarios', locked: true },
   { key: 'integrations', label: 'Integraciones' },
