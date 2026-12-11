@@ -5,11 +5,14 @@ import { installErrorLog } from './services/diagnosticsService';
 import { applyA11y } from './services/a11yService';
 import { startLocalScope } from './services/localScope';
 import { installChunkReload } from './utils/chunkReload';
+import { captureInstallPrompt } from './services/installService';
 import './styles/fonts.css';
 import './styles/global.css';
 import './styles/salon.css';
 
 installErrorLog();
+// Guarda el aviso "se puede instalar" del navegador para el botón Instalar app.
+captureInstallPrompt();
 // Si quedó guardada una versión vieja de la app y falta un archivo, se recarga sola una vez.
 installChunkReload();
 applyA11y();

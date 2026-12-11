@@ -16,6 +16,7 @@ import {
 import { useAutoSync } from '../hooks/useAutoSync';
 import { SyncBadge } from '../components/SyncBadge';
 import { UserMenu } from '../components/auth/UserMenu';
+import { InstallAppButton } from '../components/InstallAppButton';
 import { useSession } from '../store/session';
 import { DESKTOP_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { useAssistantAvailable } from '../store/assistant';
@@ -130,6 +131,7 @@ export function AppLayout() {
           </NavLink>
         )}
         {salonOn(settings) && <LocalChip />}
+        <InstallAppButton />
         <SyncBadge compact />
         <UserMenu />
       </header>

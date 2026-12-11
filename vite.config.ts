@@ -31,11 +31,11 @@ export default defineConfig({
         id: BASE,
         name: 'Orillas',
         short_name: 'Orillas',
-        description: 'Software gastronómico: salón, cocina, caja, facturación, stock y compras. Funciona sin conexión.',
+        description: 'Stock del depósito y de cada punto, remitos, facturas, producción y conteos. Funciona sin conexión.',
         lang: 'es',
         dir: 'ltr',
-        // Al abrir la app instalada se entra directo al Salón (como Fudo).
-        start_url: `${BASE}#/salon`,
+        // Al abrir la app instalada se entra al inicio (con el Salón apagado, el Stock).
+        start_url: `${BASE}#/`,
         scope: BASE,
         display: 'standalone',
         orientation: 'any',

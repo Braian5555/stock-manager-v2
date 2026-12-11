@@ -1673,3 +1673,7 @@ a.hm-row:hover { background: var(--surface-2); }
 .row-link:hover td { background: var(--surface-2, rgba(0,0,0,.03)); }
 .table .link-btn { color: inherit; text-decoration: none; font-weight: 600; text-align: left; }
 .table .link-btn:hover { text-decoration: underline; }
+
+/* Botón "Instalar app" (sólo aparece si el navegador deja instalar). */
+.install-trigger { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 380px) { .install-trigger span { display: none; } }
