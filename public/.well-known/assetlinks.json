@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "app.web.stock_manager_a7cf7.twa",
+    "sha256_cert_fingerprints": ["0B:01:67:19:C4:4E:B4:3F:6E:04:46:E4:84:46:49:2E:73:F6:56:DC:B7:E0:90:9C:2C:70:65:22:4F:7E:3D:B2"]
+  }
+}]
