@@ -1,4 +1,4 @@
-import { Boxes, ChevronLeft, ChevronRight, CloudOff, LayoutGrid, LineChart, Package, Receipt, Search, Settings as SettingsIcon, Sparkles, UploadCloud, type LucideIcon } from 'lucide-react';
+import { Boxes, ChevronLeft, ClipboardCheck, ChevronRight, CloudOff, LayoutGrid, LineChart, Package, Receipt, Search, Settings as SettingsIcon, Sparkles, UploadCloud, type LucideIcon } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { GlobalSearch } from '../components/GlobalSearch';
@@ -218,7 +218,7 @@ export function AreaSwitch({ area, onChange, className = '' }: { area: Area; onC
 
 /** Accesos de la barra de arriba: lo de todos los días del Salón, uno por uno; el resto, por grupo. */
 const QUICK = ['s-mesas', 's-mostrador', 's-cocina', 's-caja'];
-const GROUP_ICON: Record<MenuGroup, LucideIcon> = { ventas: Boxes, productos: Package, stock: Boxes, compras: Receipt, reportes: LineChart, admin: SettingsIcon };
+const GROUP_ICON: Record<MenuGroup, LucideIcon> = { ventas: Boxes, productos: Package, stock: Boxes, conteos: ClipboardCheck, compras: Receipt, reportes: LineChart, admin: SettingsIcon };
 const GROUP_SHORT: Partial<Record<MenuGroup, string>> = { compras: 'Compras', admin: 'Configuración' };
 
 interface TopItem { key: string; label: string; icon: LucideIcon; to: string; area: Area; keys: string[] }

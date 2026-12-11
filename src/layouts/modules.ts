@@ -196,11 +196,12 @@ export interface Section {
 }
 
 /** Grupos del menú, ordenados como en Fudo; Orillas suma el grupo Stock. */
-export type MenuGroup = 'ventas' | 'productos' | 'stock' | 'compras' | 'reportes' | 'admin';
+export type MenuGroup = 'ventas' | 'productos' | 'stock' | 'conteos' | 'compras' | 'reportes' | 'admin';
 export const MENU_GROUPS: { key: MenuGroup; label: string }[] = [
   { key: 'ventas', label: 'Ventas' },
   { key: 'productos', label: 'Productos' },
   { key: 'stock', label: 'Stock' },
+  { key: 'conteos', label: 'Conteos' },
   { key: 'compras', label: 'Compras y gastos' },
   { key: 'reportes', label: 'Reportes' },
   { key: 'admin', label: 'Administración' },
@@ -209,7 +210,9 @@ export const MENU_GROUPS: { key: MenuGroup; label: string }[] = [
 /** Cada sección agrupa módulos relacionados, que se muestran como pestañas arriba. */
 export const SECTIONS: Section[] = [
   { key: 'inicio', icon: Home, modules: ['dashboard'] },
-  { key: 'stock', icon: Boxes, modules: ['stock', 'movements', 'count', 'reconciliation'], group: 'stock' },
+  { key: 'stock', icon: Boxes, modules: ['stock', 'movements', 'reconciliation'], group: 'stock' },
+  // Conteos: apartado propio en el menú (pedido 11/12/2026), no escondido dentro de Stock.
+  { key: 'conteos', icon: ClipboardCheck, label: 'Conteos', modules: ['count'], group: 'conteos' },
   // Panadería y Pastelería van juntas: una sola entrada en el menú y, adentro, se elige cuál.
   { key: 'produccion', icon: ChefHat, modules: ['production', 'pastry'], group: 'stock' },
   { key: 'camara', icon: Snowflake, modules: ['showcase'], group: 'stock' },
