@@ -17,7 +17,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CLOUD_LINK_KEY, db } from '../database/db';
-import type { Access, AppUser, Permission } from '../models';
+import type { Access, AppUser } from '../models';
 import { effectivePermissions, randomPin, saveUser, setCurrentActor, verifyPin } from '../services/userService';
 import { signOutCloud, uploadPendingAccess, useCloud, type CloudState } from '../cloud/cloudService';
 import { recordAccess } from '../services/accessService';

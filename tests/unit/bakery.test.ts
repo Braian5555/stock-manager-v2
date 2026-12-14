@@ -123,7 +123,7 @@ describe('roles de panadería y pastelería', () => {
     const { effectivePermissions } = await import('../../src/services/userService');
     const { MODULE_PERMISSIONS } = await import('../../src/layouts/modules');
     const can = (role: 'production' | 'pastry', module: 'production' | 'pastry') =>
-      MODULE_PERMISSIONS[module].some((p) => effectivePermissions({ role, permissions: [] }).includes(p));
+      MODULE_PERMISSIONS[module].some((p) => p !== 'owner' && effectivePermissions({ role, permissions: [] }).includes(p));
     expect(can('production', 'production')).toBe(true);
     expect(can('production', 'pastry')).toBe(false);
     expect(can('pastry', 'pastry')).toBe(true);

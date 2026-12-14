@@ -11,7 +11,7 @@ import { Bars, Hours } from '../components/salon/SalesReports';
 import { salesReport, type SalesReport } from '../services/salesReportService';
 import { PAYMENT_LABEL } from '../services/fiscalService';
 import { channelOf } from '../services/salonService';
-import { PERMISSIONS, type ModuleKey, type Permission, type TableTicket } from '../models';
+import { PERMISSIONS, type Access, type ModuleKey, type TableTicket } from '../models';
 import { useAssistantAvailable } from '../store/assistant';
 import { useSession } from '../store/session';
 import { useSettings } from '../store/settings';
@@ -241,7 +241,7 @@ function Top({ name, business }: { name: string; business: string }) {
 
 // ───────────────────────── Accesos e indicadores ─────────────────────────
 
-interface Action { label: string; hint: string; to: string; icon: LucideIcon; tone: Tone; perms: Permission[]; module?: ModuleKey }
+interface Action { label: string; hint: string; to: string; icon: LucideIcon; tone: Tone; perms: Access[]; module?: ModuleKey }
 
 const ACTIONS: Action[] = [
   { label: 'Mesas', hint: 'Plano y pedidos', to: '/salon', icon: Armchair, tone: 'petrol', perms: MODULE_PERMISSIONS.salon, module: 'salon' },
