@@ -16,7 +16,7 @@ import { fmtNumber } from '../utils/format';
  * 2) restablecer la app de cero, que sólo se habilita después de guardar una copia.
  */
 export function BackupPage() {
-  const { can, cloudMode } = useSession();
+  const { can, cloudMode, isOwner } = useSession();
   const { confirm, notify } = useFeedback();
   const [busy, setBusy] = useState('');
   const [saved, setSaved] = useState<FolderBackupResult | null>(null);
@@ -74,6 +74,16 @@ export function BackupPage() {
       setBusy('');
     }
   };
+
+  // Segunda barrera (además del menú y la ruta): sólo el dueño de la cuenta.
+  if (!isOwner) {
+    return (
+      <>
+        <PageHeader title="Respaldo" />
+        <p className="card card-pad muted">Este apartado es sólo para el dueño de la cuenta.</p>
+      </>
+    );
+  }
 
   return (
     <>

@@ -347,6 +347,13 @@ export const PERMISSIONS = [
   'sales.edit', 'sales.void', 'salon.plan',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
+/**
+ * Acceso a una pantalla: un permiso común, o "owner" (sólo el dueño de la cuenta de la nube).
+ * "owner" NO es un permiso asignable: no figura en PERMISSIONS ni se puede dar desde Usuarios.
+ * Sale de que la cuenta con la que se entró sea la dueña del espacio (ownerUid), y las reglas
+ * de Firestore no dejan cambiar de dueño.
+ */
+export type Access = Permission | 'owner';
 
 export type UserRole = 'admin' | 'manager' | 'staff' | 'production' | 'pastry' | 'waiter' | 'custom';
 

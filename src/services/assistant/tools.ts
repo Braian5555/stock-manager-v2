@@ -456,7 +456,7 @@ export const TOOLS: ToolDef[] = [
     run: async (a, ctx) => {
       const key = SCREENS[s(a.pantalla)];
       if (!key) throw new ToolError('Esa pantalla no existe.');
-      if (!moduleOn(ctx.settings, key) || !MODULE_PERMISSIONS[key].some((p) => ctx.can(p))) throw new ToolError('Esta persona no tiene acceso a esa pantalla.');
+      if (!moduleOn(ctx.settings, key) || !MODULE_PERMISSIONS[key].some((p) => p !== 'owner' && ctx.can(p))) throw new ToolError('Esta persona no tiene acceso a esa pantalla.');
       const label = ctx.settings.menu.find((m) => m.key === key)?.label ?? MODULES.find((m) => m.key === key)?.label ?? key;
       return { link: { to: MODULE_PATH[key], label } };
     },

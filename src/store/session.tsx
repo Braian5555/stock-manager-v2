@@ -17,7 +17,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CLOUD_LINK_KEY, db } from '../database/db';
-import type { AppUser, Permission } from '../models';
+import type { Access, AppUser, Permission } from '../models';
 import { effectivePermissions, randomPin, saveUser, setCurrentActor, verifyPin } from '../services/userService';
 import { signOutCloud, uploadPendingAccess, useCloud, type CloudState } from '../cloud/cloudService';
 import { recordAccess } from '../services/accessService';
@@ -56,8 +56,10 @@ interface SessionApi {
   cloudMode: boolean;
   user?: AppUser;
   users: AppUser[];
-  can: (p: Permission) => boolean;
-  canAny: (ps: Permission[]) => boolean;
+  can: (p: Access) => boolean;
+  canAny: (ps: Access[]) => boolean;
+  /** true sólo si la cuenta de la nube con la que se entró es la dueña del espacio. */
+  isOwner: boolean;
   login: (userId: string, pin: string) => Promise<void>;
   lock: () => Promise<void>;
   createFirstAdmin: (name: string, pin: string) => Promise<void>;
@@ -258,7 +260,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const api = useMemo<SessionApi>(() => {
-    const perms = new Set(status === 'unlocked' && user ? effectivePermissions(user) : []);
+    const unlocked = status === 'unlocked' && !!user;
+    // Dueño: la cuenta de la nube es la dueña del espacio (ownerUid, que nadie puede cambiar) y el
+    // usuario de la app es el de esa misma cuenta. Sin nube (uso local con PIN) no hay dueño de
+    // cuenta: se toma al administrador.
+    const isOwner = unlocked && (cloudMode
+      ? !!cloud.user && !!cloud.workspace && cloud.workspace.ownerUid === cloud.user.uid
+        && !!user!.email && user!.email.toLowerCase() === cloud.user.email.toLowerCase()
+      : user!.role === 'admin');
+    const perms = new Set<Access>(unlocked ? effectivePermissions(user!) : []);
+    if (isOwner) perms.add('owner');
     return {
       status,
       loadingText,
@@ -267,12 +278,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       users: users ?? [],
       can: (p) => perms.has(p),
       canAny: (ps) => ps.some((p) => perms.has(p)),
+      isOwner,
       login,
       lock,
       createFirstAdmin,
       useLocalOnly: () => setLocalOnly(true),
     };
-  }, [status, loadingText, cloudMode, user, users, login, lock, createFirstAdmin]);
+  }, [status, loadingText, cloudMode, user, users, login, lock, createFirstAdmin, cloud.user, cloud.workspace]);
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

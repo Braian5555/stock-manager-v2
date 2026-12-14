@@ -666,11 +666,7 @@ function AppSection() {
           <div><button type="button" className="btn btn-sm" onClick={() => void resetConfig()}>Restablecer configuración</button></div>
         </section>
 
-        <section className="card card-pad stack" aria-labelledby="respaldo-link">
-          <h2 id="respaldo-link" className="row"><HardDrive size={18} aria-hidden /> Guardar o restablecer de cero</h2>
-          <p className="small muted">Guardar toda la información en una carpeta o pen drive, y restablecer la app de cero, está en el apartado <b>Respaldo</b>.</p>
-          <div><Link to="/respaldo" className="btn btn-sm"><HardDrive size={16} aria-hidden /> Ir a Respaldo</Link></div>
-        </section>
+        <BackupLinkCard />
       </div>
     </>
   );
@@ -736,5 +732,18 @@ function DiagnosticsSection() {
         </dl>
       </section>
     </>
+  );
+}
+
+/** Acceso a Respaldo desde Configuración: sólo lo ve el dueño de la cuenta. */
+function BackupLinkCard() {
+  const { isOwner } = useSession();
+  if (!isOwner) return null;
+  return (
+    <section className="card card-pad stack" aria-labelledby="respaldo-link">
+      <h2 id="respaldo-link" className="row"><HardDrive size={18} aria-hidden /> Guardar o restablecer de cero</h2>
+      <p className="small muted">Guardar toda la información en una carpeta o pen drive, y restablecer la app de cero, está en el apartado <b>Respaldo</b>. Sólo lo ve el dueño de la cuenta.</p>
+      <div><Link to="/respaldo" className="btn btn-sm"><HardDrive size={16} aria-hidden /> Ir a Respaldo</Link></div>
+    </section>
   );
 }

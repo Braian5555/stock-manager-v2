@@ -3,7 +3,7 @@ import { BookUser, Snowflake, UtensilsCrossed, CookingPot, ReceiptText, Store, W
   ShoppingCart, Stethoscope, Tags, Truck, UserCog, ChefHat, CakeSlice, TrendingDown, LayoutDashboard,
   type LucideIcon,
 } from 'lucide-react';
-import type { ModuleKey, Permission, Settings } from '../models';
+import type { Access, ModuleKey, Permission, Settings } from '../models';
 import { MODULES, salonOn } from '../services/settingsService';
 
 export const MODULE_PATH: Record<ModuleKey, string> = {
@@ -100,7 +100,7 @@ export const MODULE_GROUPS: { title: string; keys: ModuleKey[] }[] = [
 ];
 
 /** Permisos que habilitan cada módulo (alcanza con tener uno). */
-export const MODULE_PERMISSIONS: Record<ModuleKey, Permission[]> = {
+export const MODULE_PERMISSIONS: Record<ModuleKey, Access[]> = {
   dashboard: ['stock.view'],
   stock: ['stock.view'],
   count: ['count.do'],
@@ -124,7 +124,8 @@ export const MODULE_PERMISSIONS: Record<ModuleKey, Permission[]> = {
   salonConfig: ['admin'],
   diagnostics: ['admin'],
   export: ['export'],
-  backup: ['admin'],
+  // Respaldo (guardar todo, cargar un respaldo, restablecer de cero): sólo el dueño de la cuenta.
+  backup: ['owner'],
   integrations: ['admin'],
   cloud: ['admin'],
   users: ['admin'],
@@ -143,7 +144,7 @@ export function navLabel(settings: Settings, key: ModuleKey): string {
 }
 
 /** Módulos visibles para esta persona, en el orden del menú configurado. */
-export function visibleModules(settings: Settings, canAny: (p: Permission[]) => boolean): ModuleKey[] {
+export function visibleModules(settings: Settings, canAny: (p: Access[]) => boolean): ModuleKey[] {
   return settings.menu.filter((m) => m.visible && moduleOn(settings, m.key) && (m.key !== 'integrations' || maxirestOn(settings)) && canAny(MODULE_PERMISSIONS[m.key])).map((m) => m.key);
 }
 
@@ -289,7 +290,7 @@ export const SALON_NAV: SalonItem[] = [
 export const SALON_VIEWS = ['mesas', 'mostrador', 'caja', 'cuentas', 'carta', 'hoy', 'reportes'] as const;
 export type SalonView = (typeof SALON_VIEWS)[number];
 
-export function salonItems(visible: ModuleKey[], canAny: (p: Permission[]) => boolean): SalonItem[] {
+export function salonItems(visible: ModuleKey[], canAny: (p: Access[]) => boolean): SalonItem[] {
   const v = new Set(visible);
   return SALON_NAV.filter((i) => v.has(i.module) && (!i.perms || canAny(i.perms)));
 }
@@ -317,7 +318,7 @@ export function areasFor(visible: ModuleKey[]): Area[] {
 }
 
 /** Adónde lleva cada área al elegirla. */
-export function areaHome(area: Area, visible: ModuleKey[], canAny: (p: Permission[]) => boolean): string {
+export function areaHome(area: Area, visible: ModuleKey[], canAny: (p: Access[]) => boolean): string {
   if (area === 'salon') return salonItems(visible, canAny).find((i) => i.key !== 'inicio')?.to ?? '/salon';
   if (visible.includes('dashboard')) return '/';
   const first = visible.find((k) => !SALON_MODULES.has(k));
@@ -342,7 +343,7 @@ export interface MenuGroupEntries { key: MenuGroup; label: string; entries: Menu
  * Todo lo que puede usar esta persona, agrupado como en Fudo (Ventas, Productos, Stock, Compras y
  * gastos, Reportes, Administración). Lo usan la barra de arriba (computadora) y el Inicio (celular).
  */
-export function menuGroups(settings: Settings, visible: ModuleKey[], canAny: (p: Permission[]) => boolean): MenuGroupEntries[] {
+export function menuGroups(settings: Settings, visible: ModuleKey[], canAny: (p: Access[]) => boolean): MenuGroupEntries[] {
   const groups = new Map<MenuGroup, MenuEntry[]>(MENU_GROUPS.map((g) => [g.key, []]));
   for (const i of salonItems(visible, canAny)) {
     if (i.key === 'inicio' || !i.group) continue;
